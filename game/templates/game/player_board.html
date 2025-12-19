@@ -1,0 +1,503 @@
+{% extends "game/base.html" %}
+{% load static %}
+{% load game_extras %}
+
+{% block title %}Mi tabla | {{ game.code }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* =========================
+     CARTAS tipo Lotería (vertical)
+     ========================= */
+
+  /* Tablero 4x4 fijo */
+  #board.board{
+    display:grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* Carta: rectángulo vertical (2:3) con fallback */
+  #board .cell{
+    position: relative;
+    width: 100%;
+    /* Fallback universal: alto = 150% del ancho */
+    height: 0 !important;
+    padding-bottom: 150% !important; /* 2:3 */
+    /* Moderno */
+    aspect-ratio: 2 / 3;
+
+    border-radius: 18px;
+    overflow: hidden;
+
+    background: #fffdf6;
+    border: 3px solid rgba(0,0,0,.08);
+    box-shadow: 0 10px 22px rgba(0,0,0,.10);
+    transform: translateZ(0);
+  }
+
+  /* Marco interno para que parezca carta */
+  #board .cell::before{
+    content:"";
+    position:absolute;
+    inset: 10px;
+    border-radius: 14px;
+    border: 2px solid rgba(0,0,0,.12);
+    pointer-events:none;
+    z-index: 2;
+  }
+
+  /* Imagen ocupa toda la carta */
+  #board .cell img{
+    position:absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* llena el rectángulo */
+    /* Si prefieres ver la imagen completa sin recorte: cambia a contain */
+    /* object-fit: contain; */
+    background: #fffdf6;
+    z-index: 1;
+  }
+
+  /* Etiqueta (nombre) abajo, tipo bandita */
+  #board .cell .label{
+    position:absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 3;
+
+    background: rgba(255,255,255,.92);
+    border: 1px solid rgba(0,0,0,.10);
+    border-radius: 12px;
+
+    padding: 8px 10px;
+    text-align: center;
+
+    font-weight: 800;
+    font-size: .82rem;
+    line-height: 1.1;
+    color: #111;
+    text-shadow: 0 1px 0 rgba(255,255,255,.65);
+  }
+
+  /* “Frijolito / X” (marca) */
+  #board .cell .mark{
+    position:absolute;
+    inset: 0;
+    z-index: 4;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+    opacity: 0;
+    transition: opacity .12s ease;
+  }
+
+  #board .cell.marked .mark{
+    opacity: 1;
+  }
+
+  #board .cell .mark span{
+    width: 62%;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    background: rgba(193,18,31,.18);
+    border: 5px solid rgba(193,18,31,.78);
+    box-shadow: 0 10px 18px rgba(193,18,31,.18);
+    position: relative;
+  }
+
+  #board .cell .mark span::before,
+  #board .cell .mark span::after{
+    content:"";
+    position:absolute;
+    top:50%;
+    left:50%;
+    width: 62%;
+    height: 5px;
+    background: rgba(193,18,31,.88);
+    border-radius: 10px;
+    transform-origin: center;
+  }
+  #board .cell .mark span::before{
+    transform: translate(-50%,-50%) rotate(45deg);
+  }
+  #board .cell .mark span::after{
+    transform: translate(-50%,-50%) rotate(-45deg);
+  }
+
+  /* Pulse en modo easy cuando sale la carta */
+  #board .cell.pulse{
+    animation: pulseGlow .85s ease-in-out infinite;
+    border-color: rgba(11,107,58,.55);
+    box-shadow: 0 14px 28px rgba(11,107,58,.18);
+  }
+  @keyframes pulseGlow{
+    0%{ transform: translateZ(0) scale(1); }
+    50%{ transform: translateZ(0) scale(1.03); }
+    100%{ transform: translateZ(0) scale(1); }
+  }
+
+  /* Responsive: en pantallas muy chicas reduce gap */
+  @media (max-width: 420px){
+    #board.board{ gap: 10px; }
+    #board .cell::before{ inset: 8px; }
+    #board .cell .label{
+      left: 10px; right: 10px; bottom: 10px;
+      font-size: .78rem;
+      padding: 7px 8px;
+    }
+  }
+
+  /* =========================
+     Overlay y UI (lo tuyo)
+     ========================= */
+  .overlay{
+    position:fixed; inset:0;
+    display:none;
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(2px);
+    z-index: 9999;
+    align-items:center;
+    justify-content:center;
+    padding: 1rem;
+  }
+  .overlay.show{ display:flex; }
+  .overlay-card{
+    background:white;
+    border-radius: 1.25rem;
+    box-shadow: 0 18px 50px rgba(0,0,0,.18);
+    max-width: 520px;
+    width: 100%;
+    padding: 1.25rem;
+    text-align:center;
+  }
+  .spinner{
+    width: 64px; height: 64px;
+    border-radius: 999px;
+    border: 8px solid rgba(0,0,0,.12);
+    border-top-color: rgba(193,18,31,.9);
+    margin: 0 auto 1rem;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin{ to { transform: rotate(360deg); } }
+
+  .loteria-btn{
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1000;
+    border-radius: 999px;
+    padding: .9rem 1.1rem;
+    font-weight: 800;
+    letter-spacing: .3px;
+  }
+  .disabled-board{
+    opacity: .55;
+    pointer-events: none;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="mx-card bg-white p-3 p-md-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="mx-badge">Partida {{ game.code }}</div>
+          <div class="h5 fw-bold mb-0 mt-2">Tu tabla, {{ player.display_name }}</div>
+          {% if game.difficulty == "easy" %}
+            <div class="small text-muted">Modo fácil: solo puedes marcar cartas cantadas.</div>
+          {% else %}
+            <div class="small text-muted">Modo difícil: puedes marcar cuando quieras, sin historial.</div>
+          {% endif %}
+        </div>
+        <div class="text-end">
+          <div class="small text-muted">Carta actual</div>
+          <div id="currentName" class="fw-bold">—</div>
+        </div>
+      </div>
+
+      <div class="board" id="board">
+        {% for cell in cells %}
+          {% with card=cell.deck_card %}
+          <div class="cell" data-card-id="{{ card.id }}">
+            {% if game.use_custom_images and custom_map|get_item:card.id and custom_map|get_item:card.id.image %}
+              <img src="{{ custom_map|get_item:card.id.image.url }}" alt="{{ card.name }}">
+              <div class="label">
+                {{ custom_map|get_item:card.id.friend_name|default:card.name }}
+              </div>
+            {% else %}
+              {% if card.default_image_path %}
+                <img src="{% static card.default_image_path %}" alt="{{ card.name }}">
+              {% else %}
+                <img src="https://picsum.photos/400?random={{ card.id }}" alt="{{ card.name }}">
+              {% endif %}
+              <div class="label" style="display: none;">{{ card.name }}</div>
+            {% endif %}
+            <div class="mark"><span></span></div>
+          </div>
+          {% endwith %}
+        {% endfor %}
+      </div>
+
+      {% if game.difficulty == "easy" %}
+        <div class="small text-muted mt-3">
+          ✅ En modo fácil, solo se puede marcar cuando el organizador ya cantó esa carta.
+        </div>
+      {% else %}
+        <div class="small text-muted mt-3">
+          💤 En modo difícil puedes “dormirte”: marcar aunque no haya salido… pero si gritas lotería antes, te eliminan.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="mx-card bg-white p-4">
+      <h2 class="h5 fw-bold">Estado</h2>
+      <div class="small text-muted">WS: <span id="wsStatus">conectando…</span></div>
+      <div class="small text-muted mt-1">Tu estado: <span id="myStatus">activo</span></div>
+
+      {% if game.difficulty == "easy" %}
+        <hr>
+        <h2 class="h6 fw-bold">Cartas cantadas</h2>
+        <div id="calledList" class="small text-muted">—</div>
+      {% else %}
+        <hr>
+        <div class="small text-muted">
+          (Modo difícil) No se muestra historial.
+        </div>
+      {% endif %}
+
+      <hr>
+      <button class="btn btn-outline-dark w-100" id="clearMarks">Quitar todos los frijolitos</button>
+      <div class="small text-muted mt-2">
+        Tip: en modo difícil puedes marcar cualquier cosa, pero la validación de “Lotería” es real.
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="btn btn-dark loteria-btn" id="loteriaBtn">¡LOTERÍA!</button>
+
+<div class="overlay" id="overlay">
+  <div class="overlay-card">
+    <div class="spinner" id="spinner"></div>
+    <div class="h4 fw-bold mb-1" id="ovTitle">Revisando…</div>
+    <div class="text-muted" id="ovText">—</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const DIFFICULTY = "{{ game.difficulty }}"; // "easy" or "hard"
+
+  const code = "{{ game.code }}";
+  const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/game/${code}/`;
+  const socket = new WebSocket(wsUrl);
+
+  let called = new Set();
+  let currentCardId = null;
+
+  const board = document.getElementById("board");
+  const currentName = document.getElementById("currentName");
+  const calledList = document.getElementById("calledList");
+  const wsStatus = document.getElementById("wsStatus");
+  const myStatus = document.getElementById("myStatus");
+
+  const loteriaBtn = document.getElementById("loteriaBtn");
+
+  // Overlay
+  const overlay = document.getElementById("overlay");
+  const spinner = document.getElementById("spinner");
+  const ovTitle = document.getElementById("ovTitle");
+  const ovText = document.getElementById("ovText");
+
+  let eliminated = false;
+
+  // Marcas locales (solo UI), el servidor es quien valida
+  let marks = new Set();
+
+  function showOverlay(title, text, spinning=true){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    spinner.style.display = spinning ? "block" : "none";
+    overlay.classList.add("show");
+  }
+  function hideOverlay(){
+    overlay.classList.remove("show");
+  }
+
+  function applyMarks(){
+    document.querySelectorAll(".cell").forEach(cell => {
+      const id = Number(cell.dataset.cardId);
+      cell.classList.toggle("marked", marks.has(id));
+    });
+  }
+
+  function renderCalled(){
+    if(!calledList) return;
+    if(called.size === 0){
+      calledList.textContent = "—";
+      return;
+    }
+    calledList.textContent = Array.from(called).join(", ");
+  }
+
+  function setCurrent(card){
+    // En modo hard NO iluminamos celdas
+    document.querySelectorAll(".cell").forEach(c => c.classList.remove("pulse"));
+
+    if(!card){
+      currentName.textContent = "—";
+      currentCardId = null;
+      return;
+    }
+    currentCardId = Number(card.id);
+    currentName.textContent = card.friend_name ? `${card.name} — ${card.friend_name}` : card.name;
+
+    if(DIFFICULTY === "easy"){
+      const cell = document.querySelector(`.cell[data-card-id="${currentCardId}"]`);
+      if(cell) cell.classList.add("pulse");
+    }
+  }
+
+  function lockIfEliminated(){
+    if(eliminated){
+      myStatus.textContent = "eliminado ❌";
+      board.classList.add("disabled-board");
+      loteriaBtn.disabled = true;
+      loteriaBtn.textContent = "ELIMINADO";
+    } else {
+      myStatus.textContent = "activo ✅";
+      board.classList.remove("disabled-board");
+      loteriaBtn.disabled = false;
+      loteriaBtn.textContent = "¡LOTERÍA!";
+    }
+  }
+
+  socket.onopen = () => {
+    wsStatus.textContent = "conectado ✅";
+  };
+  socket.onclose = () => {
+    wsStatus.textContent = "desconectado ❌";
+  };
+
+  socket.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+
+    if(msg.type === "state"){
+      called = new Set(msg.called || []);
+      renderCalled();
+      setCurrent(msg.current || null);
+    }
+
+    if(msg.type === "player_state"){
+      marks = new Set(msg.marks || []);
+      eliminated = !!msg.eliminated;
+      applyMarks();
+      lockIfEliminated();
+    }
+
+    if(msg.type === "card_called"){
+      if(msg.ended){
+        setCurrent(null);
+        showOverlay("Se acabó el mazo 🎉", "Fin del juego.", false);
+        setTimeout(hideOverlay, 5000);
+        return;
+      }
+      called = new Set(msg.called || []);
+      renderCalled();
+      setCurrent(msg);
+    }
+
+    // Alguien gritó lotería: TODOS ven animación 3s
+    if(msg.type === "loteria_claimed"){
+      showOverlay("¡LOTERÍA!", `“${msg.player_name}” gritó lotería… revisando…`, true);
+    }
+
+    // Resultado global (todos)
+    if(msg.type === "loteria_result"){
+      if(msg.result === "win"){
+        showOverlay("¡Tenemos ganador! 🎉", `Ganó: ${msg.player_name}`, false);
+      } else {
+        showOverlay("Falsa alarma 😅", `“${msg.player_name}” gritó lotería pero no era.`, false);
+      }
+      setTimeout(hideOverlay, 5200);
+    }
+
+    // Resultado privado al que gritó
+    if(msg.type === "loteria_self_result"){
+      if(msg.result === "busy"){
+        showOverlay("Espera…", "Ya se está revisando otra lotería.", false);
+        setTimeout(hideOverlay, 2800);
+        return;
+      }
+      if(msg.result === "eliminated"){
+        showOverlay("Ya estás eliminado", "No puedes gritar lotería.", false);
+        setTimeout(hideOverlay, 2800);
+        return;
+      }
+      if(msg.result === "win"){
+        showOverlay("¡LOTERÍA real! 🎉", msg.message || "Ganaste.", false);
+        setTimeout(hideOverlay, 5500);
+        return;
+      }
+
+      if(msg.result === "missing" || msg.result === "cheat"){
+        eliminated = true;
+        lockIfEliminated();
+        showOverlay("Revisión: NO 😬", msg.message || "Falsa lotería. Estás eliminado.", false);
+        setTimeout(hideOverlay, 2800);
+      }
+    }
+  };
+
+  // Click en celda
+  board.addEventListener("click", (e) => {
+    if(eliminated) return;
+    const cell = e.target.closest(".cell");
+    if(!cell) return;
+    const id = Number(cell.dataset.cardId);
+
+    // Modo fácil: solo si ya fue cantada
+    if(DIFFICULTY === "easy" && !called.has(id)){
+      return;
+    }
+
+    // UI inmediata
+    if(marks.has(id)) marks.delete(id);
+    else marks.add(id);
+    applyMarks();
+
+    // Guardar en servidor
+    socket.send(JSON.stringify({action:"toggle_mark", card_id: id}));
+  });
+
+  // Limpiar marcas
+  document.getElementById("clearMarks").addEventListener("click", () => {
+    if(eliminated) return;
+    marks = new Set();
+    applyMarks();
+
+    document.querySelectorAll(".cell").forEach(cell => {
+      const id = Number(cell.dataset.cardId);
+      socket.send(JSON.stringify({action:"toggle_mark", card_id: id}));
+    });
+  });
+
+  // Botón lotería
+  loteriaBtn.addEventListener("click", () => {
+    if(eliminated) return;
+    showOverlay("¡LOTERÍA!", "Revisando tus cartas…", true);
+    socket.send(JSON.stringify({action:"claim_loteria"}));
+  });
+</script>
+{% endblock %}

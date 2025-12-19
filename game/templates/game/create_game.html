@@ -1,0 +1,39 @@
+{% extends "game/base.html" %}
+{% block title %}Crear partida | Lotería{% endblock %}
+
+{% block content %}
+<div class="mx-card bg-white p-4">
+  <h1 class="h3 fw-bold mb-3">Crear partida</h1>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="mb-3">
+      <label class="form-label">Título</label>
+      {{ form.title }}
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Modo de juego</label>
+      {{ form.difficulty }}
+      <div class="small text-muted mt-1">
+        <strong>Fácil:</strong> ayuda visual + historial + solo marcas cartas cantadas.<br>
+        <strong>Difícil:</strong> sin historial, sin brillo, puedes marcar cuando quieras.
+      </div>
+    </div>
+
+    <div class="form-check mb-3">
+      {{ form.use_custom_images }}
+      <label class="form-check-label">
+        Usar fotos de amigos (asignadas a cada carta)
+      </label>
+      <div class="small text-muted mt-1">
+        Podrás subir y asignar imágenes tipo “El borracho = Juan”.
+      </div>
+    </div>
+
+    <button class="btn btn-dark">Crear</button>
+    <a class="btn btn-outline-secondary" href="{% url 'home' %}">Cancelar</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "game/base.html" %}
+{% load static %}
+
+{% block title %}Unirme | {{ game.code }}{% endblock %}
+
+{% block content %}
+<div class="mx-card bg-white p-4">
+  <div class="mx-badge mb-2">Partida: {{ game.code }}</div>
+  <h1 class="h4 fw-bold mb-3">Elige tu nombre</h1>
+
+  <form method="post">
+    {% csrf_token %}
+    <label class="form-label">Nombre</label>
+    {{ form.display_name }}
+    <button class="btn btn-dark w-100 mt-3">Entrar a mi tabla</button>
+  </form>
+
+  <p class="small text-muted mt-3 mb-0">
+    No necesitas cuenta. Tu tabla se genera al entrar.
+  </p>
+
+  <!-- Audio oculto -->
+  <audio id="lobbyMusic" loop preload="auto" playsinline>
+    <source src="{% static 'game/audio/lobby.mp3' %}" type="audio/mpeg">
+  </audio>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const audio = document.getElementById("lobbyMusic");
+
+  async function tryAutoplaySound() {
+    try {
+      audio.muted = false;
+      audio.volume = 0.65;
+      await audio.play();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function tryAutoplayMuted() {
+    try {
+      audio.muted = true;
+      audio.volume = 0.65;
+      await audio.play();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function armUnmuteOnFirstInteraction() {
+    const unlock = async () => {
+      try {
+        audio.muted = false;
+        if (audio.paused) await audio.play();
+      } catch (e) {
+      } finally {
+        window.removeEventListener("pointerdown", unlock);
+        window.removeEventListener("keydown", unlock);
+        window.removeEventListener("touchstart", unlock);
+      }
+    };
+
+    window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+    window.addEventListener("touchstart", unlock, { once: true, passive: true });
+    window.addEventListener("keydown", unlock, { once: true });
+  }
+
+  (async () => {
+    const okSound = await tryAutoplaySound();
+    if (okSound) return;
+
+    const okMuted = await tryAutoplayMuted();
+    if (okMuted) {
+      armUnmuteOnFirstInteraction();
+      return;
+    }
+
+    armUnmuteOnFirstInteraction();
+  })();
+
+  // Opcional: pausa si cambias de pestaña
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) audio.pause();
+    else audio.play().catch(()=>{});
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Lotería Online{% endblock %}</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    :root{
+      --mx-green:#0b6b3a;
+      --mx-red:#c1121f;
+      --mx-cream:#fff7e6;
+      --mx-sun:#ffb703;
+      --mx-ink:#1b1b1b;
+    }
+    body{
+      background: radial-gradient(1200px 800px at 20% 0%, rgba(255,183,3,.25), transparent 60%),
+                  radial-gradient(1000px 700px at 80% 10%, rgba(193,18,31,.18), transparent 60%),
+                  radial-gradient(1000px 700px at 60% 90%, rgba(11,107,58,.18), transparent 60%),
+                  var(--mx-cream);
+      color: var(--mx-ink);
+      min-height: 100vh;
+      display:flex;
+      flex-direction:column;
+    }
+    .mx-card{
+      border: 0;
+      border-radius: 1.25rem;
+      box-shadow: 0 12px 30px rgba(0,0,0,.08);
+      overflow:hidden;
+    }
+    .mx-badge{
+      background: linear-gradient(90deg, var(--mx-green), var(--mx-red));
+      color:white;
+      border-radius: 999px;
+      padding:.35rem .75rem;
+      font-weight:600;
+      font-size:.9rem;
+      display:inline-block;
+    }
+    .footer{
+      margin-top:auto;
+      padding: 1.25rem 0;
+      opacity:.85;
+    }
+    .board{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .5rem;
+    }
+    .cell{
+      position:relative;
+      border-radius: 1rem;
+      overflow:hidden;
+      background:white;
+      border: 2px solid rgba(0,0,0,.08);
+      aspect-ratio: 1/1;
+      user-select:none;
+      cursor:pointer;
+      transition: transform .08s ease;
+    }
+    .cell:active{ transform: scale(.98); }
+    .cell img{ width:100%; height:100%; object-fit:cover; display:block; }
+    .cell .label{
+      position:absolute; left:.5rem; right:.5rem; bottom:.5rem;
+      background: rgba(0,0,0,.65);
+      color:white; padding:.25rem .5rem;
+      border-radius:.75rem;
+      font-size:.8rem;
+      line-height:1.1;
+    }
+    .mark{
+      position:absolute; inset:0;
+      display:none;
+      place-items:center;
+      background: rgba(0,0,0,.18);
+      backdrop-filter: blur(1px);
+    }
+    .mark span{
+      width: 62%;
+      height: 62%;
+      border-radius: 999px;
+      border: 8px solid rgba(193,18,31,.95);
+      position:relative;
+      transform: rotate(-12deg);
+    }
+    .mark span:before, .mark span:after{
+      content:"";
+      position:absolute;
+      left: 50%;
+      top: 50%;
+      width: 75%;
+      height: 8px;
+      background: rgba(193,18,31,.95);
+      transform-origin:center;
+      border-radius: 999px;
+    }
+    .mark span:before{ transform: translate(-50%,-50%) rotate(45deg); }
+    .mark span:after{ transform: translate(-50%,-50%) rotate(-45deg); }
+
+    .cell.marked .mark{ display:grid; }
+
+    .pulse{
+      animation: pulse 1s infinite;
+      outline: 3px solid rgba(255,183,3,.9);
+      outline-offset: -3px;
+    }
+    @keyframes pulse{
+      0%{ box-shadow: 0 0 0 0 rgba(255,183,3,.35); }
+      70%{ box-shadow: 0 0 0 16px rgba(255,183,3,0); }
+      100%{ box-shadow: 0 0 0 0 rgba(255,183,3,0); }
+    }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<nav class="navbar navbar-expand-lg bg-white border-bottom">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{% url 'home' %}">🎴 Lotería Online</a>
+
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      {% if user.is_authenticated %}
+        <span class="small text-muted">Hola, {{ user.username }}</span>
+        <a class="btn btn-outline-dark btn-sm" href="{% url 'logout' %}">Salir</a>
+      {% else %}
+        <a class="btn btn-outline-dark btn-sm" href="{% url 'login' %}">Login organizador</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags }} mx-card mb-3">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="container d-flex justify-content-between align-items-center">
+    <div class="small">Hecho con 💚🤍❤️</div>
+    <div class="small text-muted">zahir -.-</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

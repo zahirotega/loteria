@@ -1,0 +1,21 @@
+{% extends "game/base.html" %}
+{% block title %}Login | Organizador{% endblock %}
+
+{% block content %}
+<div class="mx-card bg-white p-4" style="max-width:520px;margin:0 auto;">
+  <h1 class="h4 fw-bold mb-3">Login organizador</h1>
+  <form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label">Usuario</label>
+      <input class="form-control" type="text" name="username" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Contraseña</label>
+      <input class="form-control" type="password" name="password" required>
+    </div>
+    <button class="btn btn-dark w-100">Entrar</button>
+  </form>
+  
+</div>
+{% endblock %}

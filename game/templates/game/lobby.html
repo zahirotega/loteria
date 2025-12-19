@@ -1,0 +1,128 @@
+{% extends "game/base.html" %}
+{% load static %}
+
+{% block title %}Lobby | {{ game.code }}{% endblock %}
+
+{% block content %}
+<div class="mx-card bg-white p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <div class="mx-badge">Código: {{ game.code }}</div>
+      <h1 class="h3 fw-bold mt-2 mb-1">{{ game.title }}</h1>
+      <div class="text-muted small">
+        Estado: <strong id="statusText">{{ game.status }}</strong> ·
+        Modo: <strong>{{ game.get_difficulty_display }}</strong>
+      </div>
+    </div>
+
+    <div class="text-end">
+      <div class="small text-muted">Link para compartir</div>
+      <input class="form-control" value="{{ share_link }}" readonly onclick="this.select()">
+      <div class="small text-muted mt-1">Tip: toca para seleccionar y copiar.</div>
+    </div>
+  </div>
+
+  <hr class="my-4">
+
+  {% if is_creator %}
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'start_game' code=game.code %}">
+        {% csrf_token %}
+        <button class="btn btn-dark">Iniciar juego</button>
+      </form>
+
+      <a class="btn btn-outline-dark" href="{% url 'organizer' code=game.code %}">Panel organizador</a>
+
+      {% if game.use_custom_images %}
+        <a class="btn btn-outline-secondary" href="{% url 'custom_cards_list' code=game.code %}">
+          Asignar fotos a cartas
+        </a>
+      {% endif %}
+    </div>
+  {% else %}
+    <a class="btn btn-dark" href="{% url 'join_game' code=game.code %}">Unirme (jugador)</a>
+  {% endif %}
+
+  <!-- Audio oculto, intentaremos autoplay -->
+  <audio id="lobbyMusic" loop preload="auto" playsinline>
+    <source src="{% static 'game/audio/lobby.mp3' %}" type="audio/mpeg">
+  </audio>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const audio = document.getElementById("lobbyMusic");
+
+  // Intento 1: autoplay con sonido
+  async function tryAutoplaySound() {
+    try {
+      audio.muted = false;
+      audio.volume = 0.65;
+      await audio.play();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Intento 2: autoplay en mute (suele permitirlo)
+  async function tryAutoplayMuted() {
+    try {
+      audio.muted = true;
+      audio.volume = 0.65;
+      await audio.play();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // En cuanto el usuario toque/clic/tecla, quitamos mute y seguimos
+  function armUnmuteOnFirstInteraction() {
+    const unlock = async () => {
+      try {
+        audio.muted = false;
+        // si por alguna razón se pausó:
+        if (audio.paused) await audio.play();
+      } catch (e) {
+        // si aún bloquea, no hacemos nada
+      } finally {
+        window.removeEventListener("pointerdown", unlock);
+        window.removeEventListener("keydown", unlock);
+        window.removeEventListener("touchstart", unlock);
+      }
+    };
+
+    window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+    window.addEventListener("touchstart", unlock, { once: true, passive: true });
+    window.addEventListener("keydown", unlock, { once: true });
+  }
+
+  (async () => {
+    // 1) Prueba con sonido
+    const okSound = await tryAutoplaySound();
+    if (okSound) return;
+
+    // 2) Si lo bloquea, inicia en mute
+    const okMuted = await tryAutoplayMuted();
+    if (okMuted) {
+      // Sin preguntar: se desmutea al primer toque en cualquier lugar
+      armUnmuteOnFirstInteraction();
+      return;
+    }
+
+    // 3) Si ni en mute, igual armamos el unlock para el primer toque
+    armUnmuteOnFirstInteraction();
+  })();
+
+  // Opcional: pausar cuando cambias de pestaña (para que no moleste)
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) audio.pause();
+    else {
+      // intenta reanudar
+      audio.play().catch(()=>{});
+    }
+  });
+</script>
+{% endblock %}
